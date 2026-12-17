@@ -1,0 +1,8 @@
+NEON VEIL / Sound credits
+
+The electronic score, weather, indoor ambience and game effects are
+original procedural sounds produced for this game with dev/audio.py.
+The English radio line uses Carnegie Mellon University Flite (CMU US
+SLT voice) via FFmpeg with synthesized radio processing. Only the
+rendered audio ships with the game. No voice models or synthesis
+libraries are distributed.
