@@ -25,11 +25,11 @@ body.ready #boot{opacity:0;pointer-events:none;visibility:hidden;transition:opac
 body.error #boot{opacity:1;pointer-events:auto;visibility:visible}body.error #retry{display:block}body.error #info{letter-spacing:0;max-width:70vw}
 #rotate svg{height:43px;width:48px;stroke:#56fdeb;fill:none;stroke-width:2.2;margin-right:15px;flex-shrink:0}
 @media (max-aspect-ratio: 7/5){
- #boot,body.ready #boot{opacity:1;pointer-events:auto;visibility:visible;justify-content:flex-end;align-items:center;text-align:center;padding:0 5vw max(env(safe-area-inset-bottom),8vh);background:linear-gradient(0deg,#020912 4%,#041322ef 31%,#02122222 78%),url('poster.jpg') center 16% / cover no-repeat,#06151f}
- #logo{width:79vw;margin-bottom:2vh}h1{margin-bottom:4vh;font-size:5.6vw;letter-spacing:.5em;padding-left:.5em}
- #info{font-size:15px}#bar{width:69vw;margin:1.8vh 0}
- #rotate{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:clamp(16px,4.3vw,26px);margin-top:2vh}
- .ready #info,.ready #bar{display:none}.error #rotate{display:none}
+ html.touch-ui #boot,html.touch-ui body.ready #boot{opacity:1;pointer-events:auto;visibility:visible;justify-content:flex-end;align-items:center;text-align:center;padding:0 5vw max(env(safe-area-inset-bottom),8vh);background:linear-gradient(0deg,#020912 4%,#041322ef 31%,#02122222 78%),url('poster.jpg') center 16% / cover no-repeat,#06151f}
+ html.touch-ui #logo{width:79vw;margin-bottom:2vh}html.touch-ui h1{margin-bottom:4vh;font-size:5.6vw;letter-spacing:.5em;padding-left:.5em}
+ html.touch-ui #info{font-size:15px}html.touch-ui #bar{width:69vw;margin:1.8vh 0}
+ html.touch-ui #rotate{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:clamp(16px,4.3vw,26px);margin-top:2vh}
+ html.touch-ui .ready #info,html.touch-ui .ready #bar{display:none}html.touch-ui .error #rotate{display:none}
 }
 </style></head>
 <body>
@@ -47,16 +47,78 @@ body.error #boot{opacity:1;pointer-events:auto;visibility:visible}body.error #re
 <h1>霓虹禁區</h1>
 <div id="info" role="status"><span id="label">連接九龍夜市</span><span id="read">00%</span></div>
 <div id="bar"><div id="fill"></div></div>
-<div id="rotate"><svg viewBox="0 0 48 46"><rect x="4" y="17" width="39" height="23" rx="4"/><path d="M36 23v11M8 12C10 4 21 2 29 7l3 3m-8 0h8V2"/></svg>請打橫 iPhone 開始遊戲</div>
+<div id="rotate"><svg viewBox="0 0 48 46"><rect x="4" y="17" width="39" height="23" rx="4"/><path d="M36 23v11M8 12C10 4 21 2 29 7l3 3m-8 0h8V2"/></svg>請將手機打橫開始遊戲</div>
 <button id="retry" onclick="location.reload()">重新載入</button>
 <noscript>請開啟 JavaScript</noscript>
 </div>
 <script>
 const el=id=>document.getElementById(id), screenCanvas=el("canvas"), portrait=matchMedia("(max-aspect-ratio: 7/5)");
+const handheld=/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)
+ || (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const touchUI=handheld||!matchMedia("(any-pointer: fine) and (any-hover: hover)").matches;
+document.documentElement.classList.toggle("touch-ui",touchUI);
+window.veilInputMode=touchUI?"touch":"desktop";
+
+let desktopLive=false, mouseState="idle";
+const emit=(...args)=>window.veilDesktopInput?.(...args);
+const locked=()=>document.pointerLockElement===screenCanvas;
+function cancelMouse(pause){
+ const wasLive=desktopLive;
+ if(mouseState!=="idle"){mouseState="idle";emit("released")}
+ if(pause&&wasLive)window.veilEvent?.();
+}
+window.veilDesktopLive=(on)=>{
+ if(touchUI)return;
+ desktopLive=Boolean(on);
+ if(!desktopLive){
+  cancelMouse(false);
+  if(locked())document.exitPointerLock();
+ }
+};
+function fallback(){
+ if(desktopLive&&mouseState==="requesting"){
+  mouseState="fallback";emit("fallback");
+ }
+}
+if(!touchUI){
+ document.addEventListener("pointerlockchange",()=>{
+  if(locked()&&desktopLive){mouseState="captured";emit("captured")}
+  else if(mouseState==="captured")cancelMouse(true);
+  else if(mouseState==="requesting")fallback();
+ });
+ document.addEventListener("pointerlockerror",fallback);
+ screenCanvas.addEventListener("mousedown",e=>{
+  if(!desktopLive)return;
+  if(e.button===0&&mouseState==="idle"){
+   screenCanvas.focus();
+   mouseState="requesting";
+   if(typeof screenCanvas.requestPointerLock!=="function"){fallback();return}
+   try{screenCanvas.requestPointerLock()?.catch(fallback)}catch(_){fallback()}
+   return;
+  }
+  if(mouseState==="captured"||mouseState==="fallback"){
+   if(e.button===0)emit("fire_down");
+   if(e.button===2)emit("zoom_down");
+  }
+ });
+ document.addEventListener("mouseup",e=>{
+  if(!desktopLive||mouseState==="idle"||mouseState==="requesting")return;
+  if(e.button===0)emit("fire_up");
+  if(e.button===2)emit("zoom_up");
+ });
+ document.addEventListener("mousemove",e=>{
+  if(!desktopLive||(!locked()&&(mouseState!=="fallback"||e.target!==screenCanvas)))return;
+  if(e.movementX||e.movementY)emit("aim",e.movementX||0,e.movementY||0);
+ });
+ screenCanvas.addEventListener("mouseleave",()=>{
+  if(mouseState==="fallback"){emit("fire_up");emit("zoom_up")}
+ });
+ addEventListener("blur",()=>cancelMouse(true));
+}
 let profile=1, ready=false, failed=false, timer;
 function resizeGame(){
  const r=screenCanvas.getBoundingClientRect();
- if(portrait.matches||r.height<1)return;
+ if((touchUI&&portrait.matches)||r.height<1||r.width<1)return;
  const scale=Math.min([900,1220,1540][profile]/r.width,[430,580,745][profile]/r.height,Math.max(1.15,devicePixelRatio));
  const w=Math.round(r.width*scale),h=Math.round(r.height*scale);
  if(screenCanvas.width!==w||screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
@@ -66,7 +128,7 @@ function resizeSoon(){clearTimeout(timer);timer=setTimeout(resizeGame,110)}
 addEventListener('resize',resizeSoon);
 function turned(){window.veilEvent?.();resizeGame();resizeSoon()}
 addEventListener("orientationchange",turned);
-portrait.addEventListener("change",turned);
+portrait.addEventListener("change",()=>touchUI?turned():resizeSoon());
 if(window.visualViewport)visualViewport.addEventListener('resize',resizeSoon);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&window.veilEvent)window.veilEvent();else resizeSoon()});
 screenCanvas.addEventListener('touchcancel',()=>window.veilEvent?.(),{passive:true});
@@ -76,7 +138,7 @@ function progress(p){
  const n=Math.min(100,Math.floor(p));el("fill").style.width=n+'%';el("read").textContent=n+'%';
  el("label").textContent=n<90?"正在載入遊戲":"正在準備街景";
 }
-function fail(msg){failed=true;console.error(msg);document.body.className='error';el("label").textContent="載入失敗，請用最新版 Safari 重新開啟。";el('read').textContent=''}
+function fail(msg){failed=true;console.error(msg);document.body.className='error';el("label").textContent="載入失敗，請用更新版瀏覽器重新開啟。";el('read').textContent=''}
 screenCanvas.addEventListener("webglcontextlost",()=>fail("WebGL context lost"));
 window.veilReady=()=>{if(failed)return;ready=true;progress(100);document.body.className='ready';resizeGame()};
 screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
@@ -84,7 +146,7 @@ screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
 <script src="index.js" onerror="fail('engine unavailable')"></script>
 <script>
 if(!failed){
- const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9169456,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+ const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9178096,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
  const missing=Engine.getMissingFeatures({threads:false});
  if(missing.length){fail(missing.join(', '))}
  else{
