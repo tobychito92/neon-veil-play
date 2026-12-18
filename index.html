@@ -59,7 +59,7 @@ const touchUI=handheld||!matchMedia("(any-pointer: fine) and (any-hover: hover)"
 document.documentElement.classList.toggle("touch-ui",touchUI);
 window.veilInputMode=touchUI?"touch":"desktop";
 
-let desktopLive=false, mouseState="idle";
+let desktopLive=false, mouseState="idle", mouseActivation=0;
 const emit=(...args)=>window.veilDesktopInput?.(...args);
 const locked=()=>document.pointerLockElement===screenCanvas;
 function cancelMouse(pause){
@@ -69,10 +69,21 @@ function cancelMouse(pause){
 }
 window.veilDesktopLive=(on)=>{
  if(touchUI)return;
+ const activation=++mouseActivation;
  desktopLive=Boolean(on);
  if(!desktopLive){
   cancelMouse(false);
   if(locked())document.exitPointerLock();
+ }else if(locked()){
+  // Godot clears its input latch on every state entry, even live → live.
+  // Re-advertise a lock the browser already owns after the Godot call unwinds.
+  mouseState="captured";
+  Promise.resolve().then(()=>{
+   if(activation===mouseActivation&&desktopLive&&locked()&&mouseState==="captured")emit("captured");
+  });
+ }else if(mouseState!=="requesting"){
+  // A new active session may retry a previously denied capture with a real click.
+  mouseState="idle";
  }
 };
 function fallback(){
@@ -89,6 +100,8 @@ if(!touchUI){
  document.addEventListener("pointerlockerror",fallback);
  screenCanvas.addEventListener("mousedown",e=>{
   if(!desktopLive)return;
+  // Read actual ownership in case pointerlockchange is still queued.
+  if(mouseState==="captured"&&!locked())cancelMouse(false);
   if(e.button===0&&mouseState==="idle"){
    screenCanvas.focus();
    mouseState="requesting";
