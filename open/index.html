@@ -129,10 +129,25 @@ if(!touchUI){
  addEventListener("blur",()=>cancelMouse(true));
 }
 let profile=1, ready=false, failed=false, timer;
+let adaptive=1;
+if(touchUI){
+ let then=0, frames=0;
+ function measure(now){
+  if(!ready||document.hidden||portrait.matches){then=now;frames=0}
+  else if(++frames && now-then>=4000){
+   const fps=frames*1000/(now-then);
+   const next=Math.min(1,Math.max(.75,adaptive+(fps<25?-.125:fps>48?.125:0)));
+   if(next!==adaptive){adaptive=next;resizeGame()}
+   frames=0;then=now;
+  }
+  requestAnimationFrame(measure);
+ }
+ requestAnimationFrame(measure);
+}
 function resizeGame(){
  const r=screenCanvas.getBoundingClientRect();
  if((touchUI&&portrait.matches)||r.height<1||r.width<1)return;
- const scale=Math.min([900,1220,1540][profile]/r.width,[430,580,745][profile]/r.height,Math.max(1.15,devicePixelRatio));
+ const scale=adaptive*Math.min([900,1220,1540][profile]/r.width,[430,580,745][profile]/r.height,Math.max(1.15,devicePixelRatio));
  const w=Math.round(r.width*scale),h=Math.round(r.height*scale);
  if(screenCanvas.width!==w||screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
 }
@@ -159,7 +174,7 @@ screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
 <script src="index.js" onerror="fail('engine unavailable')"></script>
 <script>
 if(!failed){
- const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":19515264,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+ const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":19602112,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
  const missing=Engine.getMissingFeatures({threads:false});
  if(missing.length){fail(missing.join(', '))}
  else{
