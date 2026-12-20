@@ -198,9 +198,11 @@ function resizeGame(){
  }
  const fixed=[0,.65,.75,.8,1,1.25][resolution];
  const legacy=Math.min([900,1220,1540,2160][profile]/r.width,[430,580,745,1080][profile]/r.height,Math.max(1.15,devicePixelRatio));
- const requested=fixed || adaptive*(touchUI?legacy:[.65,.8,1,1.25][profile]);
+ const requested=fixed || (touchUI?legacy:[.65,.8,1,1.25][profile]);
  const budget=touchUI?2160*1080:3200*1800;
- const scale=Math.min(requested,4096/Math.max(r.width,r.height),Math.sqrt(budget/(r.width*r.height)));
+ // Scale the actual capped buffer, including on 4K and ultrawide displays.
+ const ceiling=Math.min(requested,4096/Math.max(r.width,r.height),Math.sqrt(budget/(r.width*r.height)));
+ const scale=ceiling*(fixed?1:adaptive);
  const w=Math.round(r.width*scale),h=Math.round(r.height*scale);
  if(screenCanvas.width!==w||screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
 }
