@@ -231,15 +231,37 @@ screenCanvas.addEventListener("webglcontextlost",()=>fail("WebGL context lost"))
 window.veilReady=()=>{if(failed)return;ready=true;progress(100);document.body.className='ready';resizeGame()};
 screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
 </script>
+<script src="./neon-pack-loader.js" onerror="fail('pack loader unavailable')"></script>
 <script src="index.js" onerror="fail('engine unavailable')"></script>
 <script>
 if(!failed){
- const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":19659804,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+ const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
  const missing=Engine.getMissingFeatures({threads:false});
  if(missing.length){fail(missing.join(', '))}
  else{
- const game=new Engine(conf);
- game.startGame({canvas:screenCanvas,onProgress:(done,total)=>{if(!ready&&!failed&&total>0)progress(97*done/total)}}).catch(fail);
+
+
+ const gameConf={canvas:screenCanvas,onProgress:(done,total)=>{
+   if(!ready&&!failed&&total>0) updateBootProgress(1,done/total);
+ }};
+ const loaded=[0,0];
+ function updateBootProgress(index,ratio){
+  loaded[index]=Math.max(loaded[index],Math.min(ratio,1));
+  if(!ready&&!failed)progress(97*(.335*loaded[0]+.665*loaded[1]));
+ }
+ const packManifest={"format":1,"magic":"GDPC","bytes":19780204,"sha256":"4ca3bd1c9d7109cfa84ff1b5b55df1aa3faedb636b16c0f3c19a48af08ce42af","header":"4744504304000000040000000700000002000000020000007000000000000000c0542d0100000000000000000000000000000000000000000000000000000000","parts":[{"bytes":10000000,"sha256":"8b511b8b860db75b0f8c83950a3e9fb3fe89a06aa39e1a07dfa582e6a7ad2d93"},{"bytes":9780140,"sha256":"d9b937639b1f67c4614256f5b3790425a2452cc809a4b83abc2d84b23d58e085"}]};
+ const packetRoot=new URL('./packets/',location.href);
+ const game=new Engine({...conf,...gameConf});
+ (async()=>{
+  const payload=window.neonLoadPack(packManifest,packetRoot,(done,total)=>updateBootProgress(0,done/total));
+  const runtime=game.init(conf.executable).then(()=>updateBootProgress(1,1));
+  const [pck]=await Promise.all([payload,runtime]);
+  await game.preloadFile(pck,'index.pck');
+ })().then(()=>game.start({args:['--main-pack','index.pck']}).catch(fail),error=>{
+  fail(error);
+  el("label").textContent="遊戲檔案未能載入。請重新整理；存檔未有變更。";
+ });
+
  }
 }
 </script>
