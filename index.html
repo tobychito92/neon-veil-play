@@ -226,7 +226,7 @@ function progress(p){
  const n=Math.min(100,Math.floor(p));el("fill").style.width=n+'%';el("read").textContent=n+'%';
  el("label").textContent=n<90?"正在載入遊戲":"正在準備街景";
 }
-function fail(msg){failed=true;console.error(msg);document.body.className='error';el("label").textContent="載入失敗，請用更新版瀏覽器重新開啟。";el('read').textContent=''}
+function fail(msg){failed=true;console.error(msg);document.body.className='error';el("label").textContent=String(msg).includes("WebGL2")?"未能啟動 WebGL 2，請關閉其他遊戲分頁再試。":"載入失敗，請用更新版瀏覽器重新開啟。";el('read').textContent=''}
 screenCanvas.addEventListener("webglcontextlost",()=>fail("WebGL context lost"));
 window.veilReady=()=>{if(failed)return;ready=true;progress(100);document.body.className='ready';resizeGame()};
 screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
@@ -234,9 +234,15 @@ screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
 <script src="./neon-pack-loader.js" onerror="fail('pack loader unavailable')"></script>
 <script src="index.js" onerror="fail('engine unavailable')"></script>
 <script>
-if(!failed){
+function startVeil(attempt=0){
+ if(failed)return;
  const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
  const missing=Engine.getMissingFeatures({threads:false});
+ if(missing.length===1 && missing[0].startsWith("WebGL2") && attempt<2){
+  el("label").textContent="正在重試啟動畫面";
+  setTimeout(()=>startVeil(attempt+1),attempt===0?450:1200);
+  return;
+ }
  if(missing.length){fail(missing.join(', '))}
  else{
 
@@ -249,7 +255,7 @@ if(!failed){
   loaded[index]=Math.max(loaded[index],Math.min(ratio,1));
   if(!ready&&!failed)progress(97*(.335*loaded[0]+.665*loaded[1]));
  }
- const packManifest={"format":1,"magic":"GDPC","bytes":19553868,"sha256":"d9d30fec1cc8f8bd57423d55273d26fbdfb709a4f55d274fe653aabb38963ce4","header":"4744504304000000040000000700000002000000020000007000000000000000a0e0290100000000000000000000000000000000000000000000000000000000","parts":[{"bytes":10000000,"sha256":"816b2ea859111a3052622105c40aefdd547fef231a6ddc62c92df05723d39456"},{"bytes":9553804,"sha256":"9c34698891310240e5eb8a2fa336c647ace03e26d0531f7b8afa712c6b609afe"}]};
+ const packManifest={"format":1,"magic":"GDPC","bytes":19554428,"sha256":"da6d9c51294f5188d18c1bb3935364fe0351b84a4fc676bcb45346512569c8bf","header":"4744504304000000040000000700000002000000020000007000000000000000d0e2290100000000000000000000000000000000000000000000000000000000","parts":[{"bytes":10000000,"sha256":"816b2ea859111a3052622105c40aefdd547fef231a6ddc62c92df05723d39456"},{"bytes":9554364,"sha256":"e0d60aca7e1b906d7c11a9f194057712f4ad7178da39d4a3d0dde920016c19a3"}]};
  const packetRoot=new URL('./packets/',location.href);
  const game=new Engine({...conf,...gameConf});
  (async()=>{
@@ -264,5 +270,6 @@ if(!failed){
 
  }
 }
+startVeil();
 </script>
 </body></html>
