@@ -129,21 +129,62 @@ if(!touchUI){
  addEventListener("blur",()=>cancelMouse(true));
 }
 let resolution=0, profile=1, ready=false, failed=false, timer;
-let adaptive=1;
-if(touchUI){
- let then=0, frames=0;
- function measure(now){
-  if(!ready||document.hidden||portrait.matches){then=now;frames=0}
-  else if(++frames && now-then>=4000){
-   const fps=frames*1000/(now-then);
-   const next=Math.min(1,Math.max(.75,adaptive+(fps<25?-.125:fps>48?.125:0)));
-   if(next!==adaptive){adaptive=next;resizeGame()}
-   frames=0;then=now;
-  }
-  requestAnimationFrame(measure);
- }
- requestAnimationFrame(measure);
+let adaptive=1, statsEnabled=false, inPlay=false, engineStats="";
+const perfPanel=document.createElement('output');
+perfPanel.style.cssText='position:fixed;top:4px;left:50%;transform:translateX(-50%);pointer-events:none;color:#adfff4;background:#02121ddd;padding:5px 10px;white-space:pre;text-align:center;font:clamp(9px,1vw,13px)/1.35 monospace;border-bottom:1px solid #55fff0;z-index:4';
+perfPanel.hidden=true;
+document.body.appendChild(perfPanel);
+let last=0,start=0,frames=0,reportAt=0,intervals=[],fast=0;
+function clearWindow(){
+ last=start=frames=reportAt=fast=0;
+ intervals=[];
 }
+window.veilPlaying=(active)=>{
+ if(inPlay!==active){inPlay=active;clearWindow();perfPanel.textContent=""}
+ perfPanel.hidden=!statsEnabled||!inPlay;
+};
+window.veilCounters=(draw,primitives,lights)=>{
+ engineStats=draw+" draws   "+primitives+" primitives   "+lights+" lamps";
+};
+function measure(now){
+ requestAnimationFrame(measure);
+ if(!ready||!inPlay||document.hidden||(touchUI&&portrait.matches)){
+  if(last)clearWindow();
+  return;
+ }
+ if(!last){last=start=reportAt=now;return}
+ const ms=now-last;
+ last=now;
+ if(ms<=0)return;
+ frames++;
+ if(statsEnabled){
+  intervals.push(ms);
+  if(intervals.length>300)intervals.shift();
+  if(now-reportAt>=750){
+   const sorted=intervals.slice().sort((a,b)=>b-a);
+   const slow=sorted.slice(0,Math.ceil(sorted.length*.01));
+   const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+   const low=sorted.length<100?'--':(1000/mean(slow)).toFixed(1);
+   const avg=mean(sorted);
+   perfPanel.textContent=(1000/avg).toFixed(1)+' FPS   '+avg.toFixed(1)+' ms   1% '+low+'\n'+screenCanvas.width+'x'+screenCanvas.height+'   '+['LOW','BAL','HIGH','ULTRA'][profile]+(resolution?' FIX':' AUTO')+'\n'+engineStats;
+   reportAt=now;
+  }
+ }
+ if(now-start<4000)return;
+ const fps=frames*1000/(now-start);
+ frames=0;start=now;
+ if(resolution)return;
+ const slow=fps<(touchUI?25:48);
+ fast=fps>(touchUI?48:57)?fast+1:0;
+ const step=slow?-.125:fast>=2?.125:0;
+ if(step){
+  fast=0;
+  const next=Math.min(1,Math.max(.75,adaptive+step));
+  if(next!==adaptive){adaptive=next;resizeGame()}
+ }
+}
+requestAnimationFrame(measure);
+document.addEventListener('visibilitychange',clearWindow);
 const edgeProbe=document.createElement("div");
 edgeProbe.style.cssText="position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)";
 document.body.appendChild(edgeProbe);
@@ -163,7 +204,12 @@ function resizeGame(){
  const w=Math.round(r.width*scale),h=Math.round(r.height*scale);
  if(screenCanvas.width!==w||screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
 }
-window.veilQuality=(val,ratio=0)=>{profile=val;resolution=ratio;resizeGame()};
+window.veilQuality=(val,ratio=0,metrics=false)=>{
+ if(profile!==val||resolution!==ratio){adaptive=1;clearWindow()}
+ profile=val;resolution=ratio;statsEnabled=metrics;
+ perfPanel.hidden=!statsEnabled||!inPlay;
+ resizeGame();
+};
 function resizeSoon(){clearTimeout(timer);timer=setTimeout(resizeGame,110)}
 addEventListener('resize',resizeSoon);
 function turned(){window.veilEvent?.();resizeGame();resizeSoon()}
@@ -186,7 +232,7 @@ screenCanvas.width=1056;screenCanvas.height=490;resizeGame();
 <script src="index.js" onerror="fail('engine unavailable')"></script>
 <script>
 if(!failed){
- const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":25411472,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+ const conf={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":25412080,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
  const missing=Engine.getMissingFeatures({threads:false});
  if(missing.length){fail(missing.join(', '))}
  else{
