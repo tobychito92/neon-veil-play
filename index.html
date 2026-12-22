@@ -255,7 +255,7 @@ function startVeil(attempt=0){
   loaded[index]=Math.max(loaded[index],Math.min(ratio,1));
   if(!ready&&!failed)progress(97*(.335*loaded[0]+.665*loaded[1]));
  }
- const packManifest={"format":1,"magic":"GDPC","bytes":19729584,"sha256":"92b5bdff6addbf91058ecf5582702e2bedab13541346255f136aac168971afa2","header":"4744504304000000040000000700000002000000020000007000000000000000e08b2c0100000000000000000000000000000000000000000000000000000000","parts":[{"bytes":10000000,"sha256":"7bf588e5e7e8e652dda0e80c0dc151ecdff0445b5c36b96a457ce2e0a8764b0c"},{"bytes":9729520,"sha256":"66288e53eb3ebdbd19b9515e65f73b1254612fccd25d75aceb36ddcfd0b0c7c0"}]};
+ const packManifest={"format":1,"magic":"GDPC","bytes":19730832,"sha256":"42856c26fef1ac95c58b30efedd283d7d1d245dc41fb4bbe6abd2f019a3cd8ca","header":"4744504304000000040000000700000002000000020000007000000000000000c0902c0100000000000000000000000000000000000000000000000000000000","parts":[{"bytes":10000000,"sha256":"7bf588e5e7e8e652dda0e80c0dc151ecdff0445b5c36b96a457ce2e0a8764b0c"},{"bytes":9730768,"sha256":"b806052db4f66ced721c8a399f70311875393517331269d8e0922fe585b46195"}]};
  const packetRoot=new URL('./packets/',location.href);
  const game=new Engine({...conf,...gameConf});
  (async()=>{
